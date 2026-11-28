@@ -4,6 +4,8 @@ import cookieParser from "cookie-parser";
 import dotenv from "dotenv";
 
 import authRoutes from "./routes/authRoutes.js";
+import providerRoutes from "./routes/providerRoutes.js"
+import providerServiceRoutes from "./routes/providerServiceRoutes.js"
 import serviceRoutes from "./routes/serviceRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import aiRoutes from "./routes/aiRoutes.js";
@@ -35,6 +37,8 @@ app.get("/", (req, res) => {
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/providers", providerRoutes);
+app.use("/api/provider-services", providerServiceRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/ai", aiRoutes);
 

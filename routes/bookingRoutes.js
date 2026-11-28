@@ -26,6 +26,8 @@ router.get("/slots", authMiddleware, getAvailableSlots);
 router.patch(
   "/admin/:id/status",
   authMiddleware,
+
+  
   adminMiddleware,
   updateBookingStatus,
 );

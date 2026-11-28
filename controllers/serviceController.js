@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import Service from "../models/Service.js";
 
@@ -14,10 +13,7 @@ const validateServiceFields = (data, partial = false) => {
   }
 
   if (!partial || data.description !== undefined) {
-    if (
-      typeof data.description !== "string" ||
-      !data.description.trim()
-    ) {
+    if (typeof data.description !== "string" || !data.description.trim()) {
       errors.push("Service description is required.");
     }
   }
@@ -49,10 +45,7 @@ const validateServiceFields = (data, partial = false) => {
     }
   }
 
-  if (
-    data.isActive !== undefined &&
-    typeof data.isActive !== "boolean"
-  ) {
+  if (data.isActive !== undefined && typeof data.isActive !== "boolean") {
     errors.push("isActive must be a boolean.");
   }
 
@@ -97,8 +90,9 @@ export const createService = async (req, res) => {
 
 export const getActiveServices = async (req, res) => {
   try {
-    const services = await Service.find({ isActive: true })
-      .sort({ createdAt: -1 });
+    const services = await Service.find({ isActive: true }).sort({
+      createdAt: -1,
+    });
 
     return res.status(200).json({
       success: true,
@@ -196,7 +190,7 @@ export const updateService = async (req, res) => {
     const service = await Service.findByIdAndUpdate(
       id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     );
 
     if (!service) {
@@ -235,7 +229,7 @@ export const deleteService = async (req, res) => {
     const service = await Service.findByIdAndUpdate(
       id,
       { $set: { isActive: false } },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     );
 
     if (!service) {

@@ -1,87 +1,310 @@
+// import Service from "../models/Service.js";
+// import Provider from "../models/Provider.js";
+// import ProviderService from "../models/ProviderService.js";
+// import Booking from "../models/Booking.js";
+// import { checkProviderAvailability } from "../utils/checkProviderAvailability.js";
+// import mongoose from "mongoose";
+
+// export const confirmAppointment = async (req, res, next) => {
+//   try {
+//     const {
+//       confirmed,
+//       serviceId,
+//       providerId,
+//       appointmentDate,
+//       startTime,
+//       notes,
+//     } = req.body;
+
+//     if (confirmed !== true) {
+//       return res.status(400).json({
+//         message: "Appointment confirmation is required",
+//       });
+//     }
+
+//     if (!serviceId || !providerId || !appointmentDate || !startTime) {
+//       return res.status(400).json({
+//         message:
+//           "serviceId, providerId, appointmentDate, and startTime are required",
+//       });
+//     }
+
+//     if (!/^\d{4}-\d{2}-\d{2}$/.test(appointmentDate)) {
+//       return res.status(400).json({
+//         message: "appointmentDate must be in YYYY-MM-DD format",
+//       });
+//     }
+
+//     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+//       return res.status(400).json({
+//         message: "startTime must be in HH:mm format",
+//       });
+//     }
+
+//     const [year, month, day] = appointmentDate.split("-").map(Number);
+//     const appointmentDay = new Date(year, month - 1, day);
+
+//     if (
+//       appointmentDay.getFullYear() !== year ||
+//       appointmentDay.getMonth() !== month - 1 ||
+//       appointmentDay.getDate() !== day
+//     ) {
+//       return res.status(400).json({ message: "Invalid appointmentDate" });
+//     }
+
+//     const service = await Service.findOne({
+//       _id: serviceId,
+//       isActive: true,
+//     });
+
+//     if (!service) {
+//       return res.status(404).json({ message: "Active service not found" });
+//     }
+
+//     const provider = await Provider.findOne({
+//       _id: providerId,
+//       isActive: true,
+//     });
+
+//     if (!provider) {
+//       return res.status(404).json({ message: "Active provider not found" });
+//     }
+
+//     const assignment = await ProviderService.findOne({
+//       provider: providerId,
+//       service: serviceId,
+//       isActive: true,
+//     });
+
+//     if (!assignment) {
+//       return res.status(400).json({
+//         message: "This provider does not offer the selected service",
+//       });
+//     }
+
+//     const startMinutes =
+//       Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3, 5));
+//     const endMinutes = startMinutes + service.duration;
+
+//     if (endMinutes > 24 * 60) {
+//       return res.status(400).json({
+//         message: "Appointment cannot extend past midnight",
+//       });
+//     }
+
+//     const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(
+//       endMinutes % 60
+//     ).padStart(2, "0")}`;
+
+//     const availability = await checkProviderAvailability({
+//       provider,
+//       appointmentDate,
+//       startTime,
+//       endTime,
+//     });
+
+//     if (!availability.available) {
+//       return res.status(409).json({
+//         message: availability.reason,
+//       });
+//     }
+
+//     const booking = await Booking.create({
+//       user: req.user.id,
+//       service: serviceId,
+//       provider: providerId,
+//       appointmentDate: appointmentDay,
+//       startTime,
+//       endTime,
+//       notes,
+//       totalAmount: service.price,
+//       status: "Pending",
+//     });
+
+//     return res.status(201).json({
+//       message: "Appointment confirmed",
+//       booking,
+//     });
+//   } catch (error) {
+//     next(error);
+//   }
+// };
+
+// // Update an existing appointment status.
+// export const updateBookingStatus = async (req, res) => {
+//   try {
+//     const { id } = req.params;
+//     const { status } = req.body;
+
+//     const allowedStatuses = [
+//       "Pending",
+//       "Confirmed",
+//       "Completed",
+//       "Cancelled",
+//     ];
+
+//     if (!mongoose.Types.ObjectId.isValid(id)) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Invalid booking ID.",
+//       });
+//     }
+
+//     if (!allowedStatuses.includes(status)) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Invalid appointment status.",
+//       });
+//     }
+
+//     const booking = await Booking.findById(id);
+
+//     if (!booking) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Appointment not found.",
+//       });
+//     }
+
+//     booking.status = status;
+//     await booking.save();
+
+//     // Fetch the updated booking with customer and service details.
+//     const updatedBooking = await Booking.findById(id)
+//       .populate("user", "name email")
+//       .populate("service", "name duration price");
+
+//     return res.status(200).json({
+//       success: true,
+//       message: `Appointment status updated to ${status}.`,
+//       booking: updatedBooking,
+//     });
+//   } catch (error) {
+//     console.error("Update booking status error:", error);
+
+//     return res.status(500).json({
+//       success: false,
+//       message: "Failed to update appointment status.",
+//     });
+//   }
+// };
+
 
 import mongoose from "mongoose";
-import Booking from "../models/Booking.js";
 import Service from "../models/Service.js";
+import Provider from "../models/Provider.js";
+import ProviderService from "../models/ProviderService.js";
+import Booking from "../models/Booking.js";
+import { checkProviderAvailability } from "../utils/checkProviderAvailability.js";
 
-export const confirmAppointment = async (req, res) => {
+const isValidDateString = (date) => {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return false;
+  }
+
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+};
+
+const isValidTimeString = (time) =>
+  typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+// Interprets the supplied date and time as India Standard Time (UTC+05:30).
+const toIndiaDate = (date, time = "00:00") => {
+  if (!isValidDateString(date) || !isValidTimeString(time)) {
+    return null;
+  }
+
+  const parsed = new Date(`${date}T${time}:00+05:30`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const getAuthenticatedUserId = (req) => req.user?._id || req.user?.id;
+
+const getEndTime = (startTime, duration) => {
+  const [hours, minutes] = startTime.split(":").map(Number);
+  const endMinutes = hours * 60 + minutes + duration;
+
+  if (endMinutes > 24 * 60) {
+    return null;
+  }
+
+  return `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(
+    endMinutes % 60,
+  ).padStart(2, "0")}`;
+};
+
+export const confirmAppointment = async (req, res, next) => {
   try {
-    const { serviceId, startTime, confirmed, notes } = req.body;
+    const {
+      confirmed,
+      serviceId,
+      providerId,
+      appointmentDate,
+      startTime,
+      notes,
+    } = req.body;
+
+    const userId = getAuthenticatedUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        message: "Authentication is required",
+      });
+    }
 
     if (confirmed !== true) {
       return res.status(400).json({
-        success: false,
-        message: "Explicit appointment confirmation is required.",
+        message: "Appointment confirmation is required",
       });
     }
 
-    if (!serviceId || !startTime) {
+    if (!serviceId || !providerId || !appointmentDate || !startTime) {
       return res.status(400).json({
-        success: false,
-        message: "Service ID and start time are required.",
+        message:
+          "serviceId, providerId, appointmentDate, and startTime are required",
       });
     }
-
-    if (!mongoose.Types.ObjectId.isValid(serviceId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid service ID.",
-      });
-    }
-
-    // Parse the ISO timestamp sent by the frontend.
-    const start = new Date(startTime);
 
     if (
-      Number.isNaN(start.getTime()) ||
-      start <= new Date()
+      !mongoose.Types.ObjectId.isValid(serviceId) ||
+      !mongoose.Types.ObjectId.isValid(providerId)
     ) {
       return res.status(400).json({
-        success: false,
-        message: "A valid future appointment time is required.",
+        message: "Invalid serviceId or providerId",
       });
     }
 
-    // Extract appointment time explicitly in Indian Standard Time.
-    const timeParts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(start);
-
-    const hours = Number(
-      timeParts.find((part) => part.type === "hour").value
-    );
-
-    const minutes = Number(
-      timeParts.find((part) => part.type === "minute").value
-    );
-
-    const startMinutes = hours * 60 + minutes;
-
-    // Only allow 15-minute start intervals.
-    if (
-      start.getUTCSeconds() !== 0 ||
-      start.getUTCMilliseconds() !== 0 ||
-      startMinutes % 15 !== 0
-    ) {
+    if (!isValidDateString(appointmentDate)) {
       return res.status(400).json({
-        success: false,
-        message: "Appointments must start on a 15-minute interval.",
+        message: "appointmentDate must be a valid YYYY-MM-DD date",
       });
     }
 
-    // Salon hours: 9:00 AM to 6:00 PM IST.
-    const OPEN_MINUTES = 9 * 60;
-    const CLOSE_MINUTES = 18 * 60;
-
-    if (
-      startMinutes < OPEN_MINUTES ||
-      startMinutes >= CLOSE_MINUTES
-    ) {
+    if (!isValidTimeString(startTime)) {
       return res.status(400).json({
-        success: false,
-        message: "Appointments must start between 9 AM and 6 PM.",
+        message: "startTime must be in HH:mm format",
+      });
+    }
+
+    const appointmentDateTime = toIndiaDate(appointmentDate);
+    const startDateTime = toIndiaDate(appointmentDate, startTime);
+
+    if (!appointmentDateTime || !startDateTime) {
+      return res.status(400).json({
+        message: "Invalid appointment date or time",
+      });
+    }
+
+    if (startDateTime <= new Date()) {
+      return res.status(400).json({
+        message: "Appointment must be scheduled in the future",
       });
     }
 
@@ -92,73 +315,86 @@ export const confirmAppointment = async (req, res) => {
 
     if (!service) {
       return res.status(404).json({
-        success: false,
-        message: "Service not found or inactive.",
+        message: "Active service not found",
       });
     }
 
-    if (
-      !Number.isFinite(service.duration) ||
-      service.duration <= 0
-    ) {
+    if (!Number.isFinite(service.duration) || service.duration <= 0) {
       return res.status(400).json({
-        success: false,
-        message: "Service duration is invalid.",
+        message: "The selected service has an invalid duration",
       });
     }
 
-    const end = new Date(
-      start.getTime() + service.duration * 60 * 1000
-    );
-
-    // Calculate the ending time using IST minutes.
-    const endMinutes = startMinutes + service.duration;
-
-    // Prevent appointments from finishing after 6:00 PM.
-    if (endMinutes > CLOSE_MINUTES) {
-      return res.status(400).json({
-        success: false,
-        message: "The appointment must finish by 6 PM.",
-      });
-    }
-
-    // Prevent overlapping appointments across all services.
-    const conflict = await Booking.findOne({
-      status: { $in: ["Pending", "Confirmed"] },
-      startTime: { $lt: end },
-      endTime: { $gt: start },
+    const provider = await Provider.findOne({
+      _id: providerId,
+      isActive: true,
     });
 
-    if (conflict) {
+    if (!provider) {
+      return res.status(404).json({
+        message: "Active provider not found",
+      });
+    }
+
+    const assignment = await ProviderService.findOne({
+      provider: providerId,
+      service: serviceId,
+      isActive: true,
+    });
+
+    if (!assignment) {
+      return res.status(400).json({
+        message: "This provider does not offer the selected service",
+      });
+    }
+
+    const endTime = getEndTime(startTime, service.duration);
+
+    if (!endTime) {
+      return res.status(400).json({
+        message: "Appointment cannot extend past midnight",
+      });
+    }
+
+    const endDateTime = toIndiaDate(appointmentDate, endTime);
+
+    if (!endDateTime) {
+      return res.status(400).json({
+        message: "Invalid appointment end time",
+      });
+    }
+
+    const availability = await checkProviderAvailability({
+      provider,
+      appointmentDate: appointmentDateTime,
+      startTime: startDateTime,
+      endTime: endDateTime,
+    });
+
+    if (!availability.available) {
       return res.status(409).json({
-        success: false,
-        message:
-          "This slot is no longer available. Please choose another time.",
+        message: availability.reason,
       });
     }
 
     const booking = await Booking.create({
-      user: req.user._id,
-      service: service._id,
-      appointmentDate: start,
-      startTime: start,
-      endTime: end,
-      notes: typeof notes === "string" ? notes.trim() : "",
+      user: userId,
+      service: serviceId,
+      provider: providerId,
+      appointmentDate: appointmentDateTime,
+      startTime: startDateTime,
+      endTime: endDateTime,
+      notes,
       totalAmount: service.price,
+      status: "Pending",
     });
 
     return res.status(201).json({
-      success: true,
-      message: "Appointment created successfully.",
+      message: "Appointment confirmed",
       booking,
     });
   } catch (error) {
-    console.error("Confirm appointment error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to create appointment.",
-    });
+    next(error);
   }
 };
 
@@ -201,10 +437,10 @@ export const updateBookingStatus = async (req, res) => {
     booking.status = status;
     await booking.save();
 
-    // Fetch the updated booking with customer and service details.
     const updatedBooking = await Booking.findById(id)
       .populate("user", "name email")
-      .populate("service", "name duration price");
+      .populate("service", "name duration price")
+      .populate("provider", "name");
 
     return res.status(200).json({
       success: true,
